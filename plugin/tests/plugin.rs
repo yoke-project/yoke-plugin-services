@@ -292,3 +292,12 @@ async fn only_what_the_application_allows_is_acted_on() {
     assert_eq!(ask(&b, SHOW, r#"{"unit":"sshd.service"}"#).await[0]["name"], "sshd.service", "reading stays free");
 }
 
+
+#[test]
+fn polkit_asks_the_person_only_where_the_application_says_so() {
+    use services_core::plugin::interactive_from_args;
+    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(!interactive_from_args(args(&[])));
+    assert!(!interactive_from_args(args(&["--allow", "*.service"])));
+    assert!(interactive_from_args(args(&["--protect", "sshd.service", "--interactive"])));
+}

@@ -16,6 +16,15 @@ the account's own, each granted apart. The application decides which units comma
 
 Nothing is granted by declaring it: an operator grants the capabilities its Manifest names, and systemd and polkit still decide what the account may do.
 
+**polkit may ask the person**, where the application says so with `--interactive` among the unit's
+arguments. A desktop account may change the system's units only after authenticating (`auth`, which
+`services.permissions` states); a unit has nobody in front of it, so by default such a change is refused at
+once as `permission_denied`. With `--interactive`, a change on either manager allows interactive
+authorization: polkit asks through the authentication agent of the account's graphical session — the
+session logind names as its display, the unit running in none of its own — and the command waits for the
+answer, then is acknowledged done or `permission_denied`. `services.permissions` states `interactive`. An
+application without a person in front of it leaves it off.
+
 Take it into an application with `yoke-compose add plugin https://github.com/yoke-project/yoke-plugin-services@<tag>`.
 Build it with `yoke-compose build`, and try it from `try/`.
 

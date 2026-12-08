@@ -139,6 +139,12 @@ impl Policy {
     }
 }
 
+/// Whether the application lets polkit ask the person before a change: `--interactive` among the unit's
+/// arguments.
+pub fn interactive_from_args(args: impl IntoIterator<Item = String>) -> bool {
+    args.into_iter().any(|a| a == "--interactive")
+}
+
 /// Whether name matches pattern, `*` standing for any run of characters.
 fn matches(pattern: &str, name: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();
@@ -374,7 +380,7 @@ pub async fn answer(query: &str, payload: &[u8], backends: &Backends) -> Result<
         PERMISSIONS => {
             let input: ScopeInput = input(payload)?;
             let b = manager(backends.get(input.scope).await)?;
-            json!({ "scope": b.scope(), "permissions": b.permissions().await? })
+            json!({ "scope": b.scope(), "permissions": b.permissions().await?, "interactive": crate::systemd::interactive() })
         }
         other => return Err(Error::Invalid(format!("{other} is not a question of {PLUGIN}"))),
     };

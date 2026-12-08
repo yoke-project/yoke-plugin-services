@@ -32,6 +32,21 @@ const POLKIT_ACTIONS: [&str; 4] = [
 /// How long `start`/`stop`/... wait for their job to finish.
 const JOB_TIMEOUT: Duration = Duration::from_secs(90);
 
+/// Whether a state-changing call may have polkit ask the person: the application says so with
+/// `--interactive`. Off, what polkit allows only after authenticating is refused at once.
+static INTERACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Lets polkit ask the person, through the authentication agent of their graphical session, before a
+/// change it allows only after authenticating.
+pub fn allow_interactive(on: bool) {
+    INTERACTIVE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether polkit may ask the person.
+pub fn interactive() -> bool {
+    INTERACTIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub struct SystemdBackend {
     scope:   Scope,
     conn:    Connection,
@@ -90,15 +105,19 @@ impl SystemdBackend {
         p.call("GetAll", &(iface,)).await.ok()
     }
 
-    /// Calls a state-changing method without interactive authentication: a Plugin has nobody in front of it,
-    /// so what polkit does not allow outright is `PermissionDenied`.
+    /// Calls a state-changing method. Without `--interactive` a Plugin has nobody in front of it, so what
+    /// polkit does not allow outright is `PermissionDenied`; with it, the call allows interactive
+    /// authorization, and polkit asks the person through the agent of their graphical session — the
+    /// session logind names as the account's display, the unit running in none of its own — and the call
+    /// waits for the answer.
     async fn call_interactive<B, R>(&self, method: &str, body: &B) -> Result<R>
     where
         B: serde::Serialize + zbus::zvariant::DynamicType,
         R: for<'d> zbus::zvariant::DynamicDeserialize<'d>,
     {
+        let flags = if interactive() { zbus::proxy::MethodFlags::AllowInteractiveAuth.into() } else { Default::default() };
         self.manager
-            .call_with_flags::<_, _, R>(method, Default::default(), body)
+            .call_with_flags::<_, _, R>(method, flags, body)
             .await
             .map_err(map_err)?
             .ok_or_else(|| Error::Backend(format!("{method}: empty reply")))

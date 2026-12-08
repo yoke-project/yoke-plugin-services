@@ -30,8 +30,9 @@ async fn main() {
     if let Err(err) = unit.health(grade, &line).await {
         eprintln!("services: {err}");
     }
-    // Which units commands may act on: the application's arguments.
+    // Which units commands may act on, and whether polkit may ask the person: the application's arguments.
     let policy = services_core::plugin::Policy::from_args(std::env::args().skip(1));
+    services_core::systemd::allow_interactive(services_core::plugin::interactive_from_args(std::env::args().skip(1)));
     let backends = Arc::new(Backends::new(backend).with_policy(policy));
     // What the system manager says: a failed unit is reported, every change streamed while the stream flows.
     let mut said = match &backends.system {
